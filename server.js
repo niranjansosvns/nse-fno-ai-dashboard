@@ -2,7 +2,7 @@ const express=require('express')
 const axios=require('axios')
 const app=express()
 app.use(express.json())
-const KEY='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'
+const KEY='YOUR_GROQ_KEY_HERE'
 console.log('Key loaded:',KEY?'YES '+KEY.substring(0,8)+'...':'NO')
 app.post('/analyse',async(req,res)=>{
   const{symbol,symType,direction,oiChg,expiry,conviction,risk}=req.body
