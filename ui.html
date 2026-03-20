@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NSE F&O AI Analyser</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0c0f1a;color:#e8eaf6;font-family:sans-serif;font-size:14px}
+nav{background:#131729;border-bottom:1px solid #2a3050;padding:0 24px;height:52px;display:flex;align-items:center;justify-content:space-between}
+.logo{font-size:16px;font-weight:700;color:#00e676}
+.page{max-width:900px;margin:0 auto;padding:24px 18px}
+h1{font-size:28px;font-weight:700;margin-bottom:8px}
+h1 span{color:#00e676}
+.sub{color:#5a6490;font-size:13px;margin-bottom:24px;line-height:1.7}
+.panel{background:#131729;border:1px solid #2a3050;border-radius:12px;padding:18px;margin-bottom:14px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+label{display:block;font-size:10px;color:#5a6490;letter-spacing:.5px;text-transform:uppercase;margin-bottom:4px;font-family:monospace}
+input,select{width:100%;background:#1a1f35;border:1px solid #2a3050;border-radius:6px;color:#e8eaf6;font-family:monospace;font-size:13px;padding:8px 11px;outline:none}
+input:focus,select:focus{border-color:#00e676}
+select option{background:#1a1f35}
+.btn{width:100%;padding:12px;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;border:none;background:#00e676;color:#000;margin-top:12px}
+.btn:hover{background:#00ff8a}
+.btn:disabled{background:#3a4270;color:#5a6490;cursor:not-allowed}
+.status{padding:10px 14px;border-radius:8px;font-size:12px;font-family:monospace;margin-bottom:12px;display:none}
+.s-load{background:rgba(255,171,64,.1);border:1px solid rgba(255,171,64,.3);color:#ffab40}
+.s-ok{background:rgba(0,230,118,.1);border:1px solid rgba(0,230,118,.3);color:#00e676}
+.s-err{background:rgba(255,82,82,.1);border:1px solid rgba(255,82,82,.3);color:#ff5252}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:#2a3050;border-radius:12px;overflow:hidden;margin-bottom:14px}
+.stat{background:#131729;padding:13px 15px}
+.stat-label{font-size:10px;font-family:monospace;color:#5a6490;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.stat-val{font-size:20px;font-weight:700}
+.stat-sub{font-size:11px;color:#5a6490;margin-top:2px;font-family:monospace}
+.card{background:#131729;border:1px solid #2a3050;border-radius:12px;overflow:hidden;margin-bottom:14px}
+.card-top{padding:14px 18px;border-bottom:1px solid #2a3050;display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px}
+.sym{font-size:20px;font-weight:700}
+.sym-sub{font-size:11px;color:#5a6490;font-family:monospace;margin-top:2px}
+.badges{display:flex;gap:6px;flex-wrap:wrap}
+.badge{padding:3px 10px;border-radius:20px;font-size:10px;font-family:monospace;font-weight:700}
+.badge-call{background:rgba(0,230,118,.1);border:1px solid rgba(0,230,118,.3);color:#00e676}
+.badge-put{background:rgba(255,82,82,.1);border:1px solid rgba(255,82,82,.3);color:#ff5252}
+.badge-amber{background:rgba(255,171,64,.1);border:1px solid rgba(255,171,64,.3);color:#ffab40}
+.badge-blue{background:rgba(68,138,255,.1);border:1px solid rgba(68,138,255,.3);color:#448aff}
+.strike-hero{background:#1a1f35;padding:14px 18px;border-bottom:1px solid #2a3050;display:flex;flex-wrap:wrap;gap:20px;align-items:center}
+.strike-big{font-size:36px;font-weight:700;font-family:monospace}
+.shi{display:flex;flex-direction:column;gap:2px}
+.shi-label{font-size:9px;font-family:monospace;color:#5a6490;text-transform:uppercase;letter-spacing:.5px}
+.shi-val{font-size:13px;font-weight:600;font-family:monospace}
+.levels{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:#2a3050}
+.lv{background:#131729;padding:11px 13px}
+.lv-label{font-size:9px;font-family:monospace;color:#5a6490;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.lv-val{font-size:14px;font-weight:700;font-family:monospace}
+.lv-sub{font-size:10px;color:#5a6490;font-family:monospace;margin-top:2px}
+.pnl{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:#2a3050}
+.pnl-cell{background:#1a1f35;padding:11px 13px}
+.pnl-label{font-size:9px;font-family:monospace;color:#5a6490;text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px}
+.pnl-val{font-size:18px;font-weight:700;font-family:monospace}
+.tabs{display:flex;border-bottom:1px solid #2a3050}
+.tab{padding:10px 14px;font-size:11px;font-family:monospace;color:#5a6490;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab.on{color:#00e676;border-bottom-color:#00e676}
+.tc{display:none;padding:16px 18px}
+.tc.on{display:block}
+.section-title{font-size:9px;font-family:monospace;color:#00e676;letter-spacing:.8px;text-transform:uppercase;margin-bottom:7px;margin-top:14px}
+.section-title:first-child{margin-top:0}
+.section-text{font-size:13px;color:#9ea8d8;line-height:1.8;margin-bottom:4px}
+.risks{list-style:none}
+.risks li{padding:5px 0;border-bottom:1px solid #2a3050;font-size:13px;color:#9ea8d8;display:flex;gap:8px}
+.risks li:last-child{border-bottom:none}
+.risks li::before{content:"warning";font-size:11px;flex-shrink:0;margin-top:2px;color:#ff5252}
+.verdict{border-radius:8px;padding:13px 15px;font-size:13px;line-height:1.8;margin-top:12px}
+.chain-wrap{overflow-x:auto}
+.chain-table{width:100%;border-collapse:collapse;font-size:11px;font-family:monospace}
+.chain-table th{padding:6px 9px;text-align:right;font-size:9px;color:#5a6490;letter-spacing:.5px;text-transform:uppercase;border-bottom:1px solid #2a3050}
+.chain-table th.sk{text-align:center;background:#1a1f35}
+.chain-table td{padding:5px 9px;text-align:right;border-bottom:1px solid rgba(42,48,80,.4)}
+.chain-table td.sk{text-align:center;font-weight:600;color:#5a6490;background:#1a1f35}
+.chain-table .atm td{background:rgba(255,171,64,.05)}
+.chain-table .atm td.sk{background:rgba(255,171,64,.15);color:#ffab40}
+.chain-table .rec td{background:rgba(0,230,118,.07)}
+.chain-table .rec-p td{background:rgba(255,82,82,.07)}
+.chain-table .ce{color:#00e676;font-weight:600}
+.chain-table .pe{color:#ff5252;font-weight:600}
+.chain-table .pos{color:#00e676}
+.chain-table .neg{color:#ff5252}
+.rec-tag{display:inline-block;background:#131729;color:#00e676;border:1px solid rgba(0,230,118,.4);padding:1px 4px;border-radius:3px;font-size:8px;margin-left:3px}
+.prob-row{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+.prob-label{font-size:12px;color:#9ea8d8;width:200px;flex-shrink:0}
+.prob-track{flex:1;height:7px;background:#222840;border-radius:4px;overflow:hidden}
+.prob-fill{height:100%;border-radius:4px;transition:width .5s}
+.prob-pct{font-size:12px;font-family:monospace;font-weight:600;width:42px;text-align:right}
+.raw-box{background:#000;border-radius:6px;padding:12px;font-family:monospace;font-size:10px;color:#5a6490;overflow:auto;max-height:300px;white-space:pre;line-height:1.6}
+.disc{background:rgba(255,171,64,.06);border:1px solid rgba(255,171,64,.25);border-radius:8px;padding:11px 15px;font-size:11px;color:#ffab40;line-height:1.7;margin-top:16px}
+@media(max-width:580px){.grid2,.grid3{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.levels{grid-template-columns:repeat(3,1fr)}.pnl{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<nav>
+  <div class="logo">NSE F&O AI Analyser</div>
+  <div style="font-size:11px;font-family:monospace;background:rgba(0,230,118,.1);border:1px solid rgba(0,230,118,.25);color:#00e676;padding:4px 10px;border-radius:20px">Live NSE + Groq AI</div>
+</nav>
+<div class="page">
+  <h1>Real NSE data. <span>Real AI analysis.</span></h1>
+  <p class="sub">Fetches live option chain from NSE India. AI picks the best strike with real premiums, OI and greeks.</p>
+
+  <div class="panel">
+    <div class="grid3">
+      <div><label>Symbol</label><input id="sym" value="LTM" placeholder="LTM, HDFCBANK..."></div>
+      <div><label>Type</label><select id="typ"><option value="equity">Stock (equity)</option><option value="index">Index (NIFTY/BANKNIFTY)</option></select></div>
+      <div><label>Expiry</label><input id="exp" value="30-Mar-2026"></div>
+    </div>
+    <div class="grid3">
+      <div><label>Direction</label><select id="dir"><option value="CALL">CALL - Bullish</option><option value="PUT">PUT - Bearish</option></select></div>
+      <div><label>OI % change today</label><input id="oic" value="+9.41%"></div>
+      <div><label>Conviction</label><select id="con"><option value="HIGH">HIGH</option><option value="MEDIUM">MEDIUM</option><option value="LOW">LOW</option></select></div>
+    </div>
+    <div class="grid2">
+      <div><label>Max risk (Rs)</label><input id="rsk" type="number" value="10000"></div>
+      <div><label>Context (optional)</label><input id="ctx" placeholder="e.g. near resistance..."></div>
+    </div>
+    <button class="btn" id="goBtn" onclick="go()">Fetch live chain + generate trade setup</button>
+  </div>
+
+  <div id="sb" class="status"></div>
+  <div id="out"></div>
+
+  <div class="disc">WARNING: For educational purposes only. Not SEBI-registered advice. F&O trading involves substantial risk. Always verify on live NSE before executing.</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id)
+let rawData=null
+
+function ss(t,h){
+  const b=$('sb')
+  b.style.display='block'
+  b.className='status s-'+t
+  b.innerHTML=h
+}
+
+function fN(n,d){
+  d=d||2
+  if(n==null||isNaN(+n))return'--'
+  return 'Rs'+(+n).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d})
+}
+
+function fI(n){
+  if(n==null)return'--'
+  return 'Rs'+Math.round(+n).toLocaleString('en-IN')
+}
+
+function pc(n){
+  if(n==null||isNaN(+n))return'--'
+  return(+n>0?'+':'')+((+n)*1).toFixed(2)+'%'
+}
+
+async function go(){
+  const sym=$('sym').value.trim().toUpperCase()
+  const typ=$('typ').value
+  const exp=$('exp').value.trim()
+  const dir=$('dir').value
+  const oic=$('oic').value.trim()
+  const con=$('con').value
+  const rsk=+$('rsk').value||10000
+  if(!sym){ss('s-err','Please enter a symbol.');return}
+  const btn=$('goBtn')
+  btn.disabled=true
+  btn.textContent='Fetching live NSE chain...'
+  $('out').innerHTML=''
+  ss('s-load','Connecting to NSE server and fetching '+sym+' option chain...')
+  try{
+    const resp=await fetch('/analyse',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({symbol:sym,symType:typ,direction:dir,oiChg:oic,expiry:exp,conviction:con,risk:rsk})
+    })
+    const d=await resp.json()
+    if(!resp.ok||d.error)throw new Error(d.error||'Server error')
+    rawData=d
+    render(d)
+    ss('s-ok','Done - '+d.recommended_strike+' '+d.option_type+' recommended. LTP: '+fN(d.real_ltp)+'. Prob profit: '+(+(d.prob_profit||0)).toFixed(1)+'%')
+  }catch(e){
+    ss('s-err','Error: '+e.message)
+  }
+  btn.disabled=false
+  btn.textContent='Fetch live chain + generate trade setup'
+}
+
+function render(t){
+  const isC=t.direction==='CALL'
+  const pI=+(t.prob_itm||0)
+  const pP=+(t.prob_profit||0)
+  const pL=100-pI
+  const vColor=pP<30?'#ff5252':pP<40?'#ffab40':'#00e676'
+  const vBg=pP<30?'rgba(255,82,82,.1)':pP<40?'rgba(255,171,64,.1)':'rgba(0,230,118,.1)'
+  const strikeColor=isC?'#00e676':'#ff5252'
+
+  const rows=Array.isArray(t.chain_rows)?t.chain_rows.map(function(r){
+    const diffs=(t.chain_rows||[]).map(function(x){return Math.abs(x.strike-(t.cmp||0))})
+    const isATM=diffs.length&&Math.abs(r.strike-(t.cmp||0))===Math.min.apply(null,diffs)
+    const isRec=r.strike===t.recommended_strike
+    const cls=isRec?(isC?'rec':'rec-p'):isATM?'atm':''
+    const tag=isRec?'<span class="rec-tag">REC</span>':''
+    const ceiChg=+(r.ce_oi_chg_pct||0)
+    const peiChg=+(r.pe_oi_chg_pct||0)
+    return '<tr class="'+cls+'">'+
+      '<td class="ce">'+fN(r.ce_ltp)+'</td>'+
+      '<td class="'+(ceiChg>=0?'pos':'neg')+'">'+pc(r.ce_oi_chg_pct)+'</td>'+
+      '<td>'+(r.ce_oi?(+r.ce_oi).toLocaleString('en-IN'):'--')+'</td>'+
+      '<td>'+(r.iv?(+r.iv).toFixed(1)+'%':'--')+'</td>'+
+      '<td class="sk">'+(+r.strike).toLocaleString('en-IN')+tag+'</td>'+
+      '<td>'+(r.pe_oi?(+r.pe_oi).toLocaleString('en-IN'):'--')+'</td>'+
+      '<td class="'+(peiChg>=0?'pos':'neg')+'">'+pc(r.pe_oi_chg_pct)+'</td>'+
+      '<td class="pe">'+fN(r.pe_ltp)+'</td>'+
+      '</tr>'
+  }).join(''):'<tr><td colspan="8" style="text-align:center;color:#5a6490;padding:20px">No chain data</td></tr>'
+
+  const risks=Array.isArray(t.risks)?t.risks.map(function(r){return'<li>'+r+'</li>'}).join(''):''
+
+  $('out').innerHTML=
+    '<div class="stats">'+
+    '<div class="stat"><div class="stat-label">Strike</div><div class="stat-val" style="color:'+strikeColor+'">'+(+t.recommended_strike||0).toLocaleString('en-IN')+' '+(t.option_type||'')+'</div><div class="stat-sub">'+(t.strike_type||'')+'</div></div>'+
+    '<div class="stat"><div class="stat-label">Live LTP</div><div class="stat-val" style="color:#00e676">'+fN(t.real_ltp)+'</div><div class="stat-sub">IV '+(t.real_iv?(+t.real_iv).toFixed(1)+'%':'--')+'</div></div>'+
+    '<div class="stat"><div class="stat-label">Prob of profit</div><div class="stat-val" style="color:'+vColor+'">'+pP.toFixed(1)+'%</div><div class="stat-sub">ITM: '+pI.toFixed(1)+'%</div></div>'+
+    '<div class="stat"><div class="stat-label">R:R</div><div class="stat-val" style="font-size:16px">'+(t.rr||'--')+'</div><div class="stat-sub">'+(t.theta_day?'-Rs'+Math.abs(+t.theta_day).toFixed(0)+'/day':'--')+'</div></div>'+
+    '</div>'+
+
+    '<div class="card">'+
+    '<div class="card-top">'+
+    '<div><div class="sym">'+(t.symbol||'')+' <span style="font-size:13px;color:#5a6490;font-weight:400">'+(t.expiry||'')+'</span></div>'+
+    '<div class="sym-sub">CMP: '+fN(t.cmp)+' | Breakeven: '+fN(t.breakeven)+' | Cost: '+fI(t.total_cost)+' | Lot: '+(t.lot_size||'--')+'</div></div>'+
+    '<div class="badges">'+
+    '<span class="badge '+(isC?'badge-call':'badge-put')+'">'+(t.option_type||'')+' '+(isC?'CALL BUY':'PUT BUY')+'</span>'+
+    '<span class="badge badge-amber">'+(t.conviction||'')+'</span>'+
+    '<span class="badge badge-blue">NSE LIVE</span>'+
+    '</div></div>'+
+
+    '<div class="strike-hero">'+
+    '<div><div class="shi-label">Recommended strike</div><div class="strike-big" style="color:'+strikeColor+'">'+(+t.recommended_strike||0).toLocaleString('en-IN')+' '+(t.option_type||'')+'</div></div>'+
+    '<div class="shi"><div class="shi-label">Live LTP</div><div class="shi-val" style="color:#00e676">'+fN(t.real_ltp)+'</div></div>'+
+    '<div class="shi"><div class="shi-label">IV</div><div class="shi-val" style="color:#ffab40">'+(t.real_iv?(+t.real_iv).toFixed(1)+'%':'--')+'</div></div>'+
+    '<div class="shi"><div class="shi-label">OI</div><div class="shi-val">'+(t.real_oi?(+t.real_oi).toLocaleString('en-IN'):'--')+'</div></div>'+
+    '<div class="shi"><div class="shi-label">OI change</div><div class="shi-val" style="color:#00e676">'+pc(t.real_oi_chg_pct)+'</div></div>'+
+    '<div class="shi"><div class="shi-label">Volume</div><div class="shi-val">'+(t.real_volume?(+t.real_volume).toLocaleString('en-IN'):'--')+'</div></div>'+
+    '<div class="shi"><div class="shi-label">Delta</div><div class="shi-val">'+(t.real_delta?(+t.real_delta).toFixed(3):'--')+'</div></div>'+
+    '<div class="shi"><div class="shi-label">Theta/day</div><div class="shi-val" style="color:#ff5252">'+(t.real_theta?(+t.real_theta).toFixed(2):'--')+'</div></div>'+
+    '</div>'+
+
+    '<div class="levels">'+
+    '<div class="lv"><div class="lv-label">Entry</div><div class="lv-val" style="color:#448aff">'+fN(t.entry_price)+'</div></div>'+
+    '<div class="lv"><div class="lv-label">Target 1</div><div class="lv-val" style="color:#00e676">'+fN(t.target1)+'</div><div class="lv-sub">prem '+fN(t.prem_target1)+'</div></div>'+
+    '<div class="lv"><div class="lv-label">Target 2</div><div class="lv-val" style="color:#00c853">'+fN(t.target2)+'</div><div class="lv-sub">prem '+fN(t.prem_target2)+'</div></div>'+
+    '<div class="lv"><div class="lv-label">Stop loss</div><div class="lv-val" style="color:#ff5252">'+fN(t.stoploss)+'</div><div class="lv-sub">prem '+fN(t.prem_sl)+'</div></div>'+
+    '<div class="lv"><div class="lv-label">R : R</div><div class="lv-val" style="color:#ffab40">'+(t.rr||'--')+'</div></div>'+
+    '</div>'+
+
+    '<div class="pnl">'+
+    '<div class="pnl-cell"><div class="pnl-label">Max profit</div><div class="pnl-val" style="color:#00e676">'+fI(t.max_profit)+'</div></div>'+
+    '<div class="pnl-cell"><div class="pnl-label">Max loss</div><div class="pnl-val" style="color:#ff5252">'+fI(t.max_loss)+'</div></div>'+
+    '<div class="pnl-cell"><div class="pnl-label">Daily theta decay</div><div class="pnl-val" style="color:#ffab40">'+(t.theta_day?'-Rs'+Math.abs(+t.theta_day).toFixed(0):'--')+'</div></div>'+
+    '</div>'+
+
+    '<div class="tabs">'+
+    '<div class="tab on" onclick="sw(\'an\',this)">Analysis</div>'+
+    '<div class="tab" onclick="sw(\'ch\',this)">Live chain</div>'+
+    '<div class="tab" onclick="sw(\'pr\',this)">Probabilities</div>'+
+    '<div class="tab" onclick="sw(\'rw\',this)">Raw JSON</div>'+
+    '</div>'+
+
+    '<div id="tc-an" class="tc on">'+
+    '<div class="section-title">OI signal</div><div class="section-text">'+(t.oi_signal||'--')+'</div>'+
+    '<div class="section-title">Why this strike</div><div class="section-text">'+(t.why_this_strike||'--')+'</div>'+
+    '<div class="section-title">Entry timing</div><div class="section-text">'+(t.entry_timing||'--')+'</div>'+
+    '<div class="section-title">Exit plan</div><div class="section-text">'+(t.exit_plan||'--')+'</div>'+
+    '<div class="section-title">Key risks</div><ul class="risks">'+risks+'</ul>'+
+    '<div class="verdict" style="background:'+vBg+';color:'+vColor+'">'+(t.note||'--')+'</div>'+
+    (t.alt_strike?'<div style="background:#1a1f35;border:1px solid #2a3050;border-radius:8px;padding:11px 14px;margin-top:10px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><div><div style="font-size:9px;font-family:monospace;color:#5a6490;text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">Alternative strike</div><div style="font-family:monospace;font-weight:600;color:#e8eaf6">'+(+t.alt_strike).toLocaleString('en-IN')+' '+(t.option_type||'')+'</div></div><div style="font-size:13px;color:#9ea8d8">'+(t.alt_reason||'')+'</div></div>':'')+
+    '</div>'+
+
+    '<div id="tc-ch" class="tc">'+
+    '<div class="chain-wrap"><table class="chain-table"><thead><tr>'+
+    '<th style="color:#00e676">CE LTP</th><th style="color:#00e676">CE OI%</th><th style="color:#00e676">CE OI</th><th>IV</th>'+
+    '<th class="sk">Strike</th>'+
+    '<th style="color:#ff5252">PE OI</th><th style="color:#ff5252">PE OI%</th><th style="color:#ff5252">PE LTP</th>'+
+    '</tr></thead><tbody>'+rows+'</tbody></table></div>'+
+    '</div>'+
+
+    '<div id="tc-pr" class="tc">'+
+    '<div class="prob-row"><span class="prob-label">Prob stock ITM at expiry</span><div class="prob-track"><div class="prob-fill" style="width:'+Math.max(2,pI)+'%;background:#00e676"></div></div><span class="prob-pct" style="color:#00e676">'+pI.toFixed(1)+'%</span></div>'+
+    '<div class="prob-row"><span class="prob-label">Prob above breakeven</span><div class="prob-track"><div class="prob-fill" style="width:'+Math.max(2,pP)+'%;background:#00c853"></div></div><span class="prob-pct" style="color:#00e676">'+pP.toFixed(1)+'%</span></div>'+
+    '<div class="prob-row"><span class="prob-label">Prob expiring worthless</span><div class="prob-track"><div class="prob-fill" style="width:'+Math.max(2,pL)+'%;background:#ff5252"></div></div><span class="prob-pct" style="color:#ff5252">'+pL.toFixed(1)+'%</span></div>'+
+    '<div style="font-size:11px;color:#5a6490;font-family:monospace;padding:10px 0;border-top:1px solid #2a3050;margin-top:8px">Black-Scholes N(d2) | IV from live NSE | r=6.5%</div>'+
+    '</div>'+
+
+    '<div id="tc-rw" class="tc"><div class="raw-box">'+JSON.stringify(rawData,null,2).substring(0,5000)+'</div></div>'+
+    '</div>'
+
+  $('out').scrollIntoView({behavior:'smooth',block:'start'})
+}
+
+function sw(n,el){
+  document.querySelectorAll('.tab').forEach(function(t){t.classList.remove('on')})
+  document.querySelectorAll('.tc').forEach(function(t){t.classList.remove('on')})
+  el.classList.add('on')
+  document.getElementById('tc-'+n).classList.add('on')
+}
+
+$('sym').addEventListener('input',function(){
+  const p=this.selectionStart
+  this.value=this.value.toUpperCase()
+  this.setSelectionRange(p,p)
+})
+</script>
+</body>
+</html>

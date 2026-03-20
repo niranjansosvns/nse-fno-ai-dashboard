@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NSE F&O AI Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0c0f1a;--s1:#131729;--s2:#1a1f35;--s3:#222840;--s4:#2a3050;
+  --b1:#2a3050;--b2:#3a4270;--b3:#4a5290;
+  --ink:#e8eaf6;--ink2:#9ea8d8;--ink3:#5a6490;--ink4:#3a4270;
+  --call:#00e676;--call2:#00c853;--call-dim:rgba(0,230,118,.1);--call-border:rgba(0,230,118,.3);
+  --put:#ff5252;--put2:#ff1744;--put-dim:rgba(255,82,82,.1);--put-border:rgba(255,82,82,.3);
+  --amber:#ffab40;--amber-dim:rgba(255,171,64,.1);--amber-border:rgba(255,171,64,.3);
+  --blue:#448aff;--blue-dim:rgba(68,138,255,.1);--blue-border:rgba(68,138,255,.3);
+  --purple:#ce93d8;--purple-dim:rgba(206,147,216,.1);
+  --font:'DM Sans',sans-serif;--mono:'DM Mono',monospace;--r:8px;--r2:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:13px;display:flex;flex-direction:column}
+
+/* ── TOP NAV ── */
+.topnav{background:var(--s1);border-bottom:1px solid var(--b1);height:48px;display:flex;align-items:center;padding:0 16px;gap:16px;flex-shrink:0;z-index:100}
+.logo{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;letter-spacing:-.3px;flex-shrink:0}
+.logo-sq{width:26px;height:26px;background:var(--call);border-radius:5px;display:grid;place-items:center;font-size:11px;font-weight:700;color:#000}
+.market-pills{display:flex;gap:8px;flex:1;overflow-x:auto;scrollbar-width:none}
+.market-pills::-webkit-scrollbar{display:none}
+.mpill{background:var(--s2);border:1px solid var(--b1);border-radius:6px;padding:4px 10px;font-size:11px;font-family:var(--mono);white-space:nowrap;cursor:default}
+.mpill span{font-weight:600}
+.mpill.up span{color:var(--call)}
+.mpill.dn span{color:var(--put)}
+.nav-status{display:flex;align-items:center;gap:5px;font-size:10px;font-family:var(--mono);flex-shrink:0}
+.status-dot{width:6px;height:6px;border-radius:50%;animation:blink 1.5s ease-in-out infinite}
+.status-dot.live{background:var(--call)}
+.status-dot.off{background:var(--put)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── MAIN TABS ── */
+.main-tabs{background:var(--s1);border-bottom:1px solid var(--b1);display:flex;padding:0 16px;flex-shrink:0;overflow-x:auto;scrollbar-width:none}
+.main-tabs::-webkit-scrollbar{display:none}
+.mtab{padding:10px 16px;font-size:12px;font-weight:500;color:var(--ink3);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;transition:all .15s;display:flex;align-items:center;gap:6px}
+.mtab:hover{color:var(--ink2)}
+.mtab.on{color:var(--call);border-bottom-color:var(--call)}
+.mtab .ti{font-size:14px}
+
+/* ── CONTENT AREA ── */
+.content{flex:1;overflow-y:auto;overflow-x:hidden}
+.tab-page{display:none;padding:16px}
+.tab-page.on{display:block}
+
+/* ── COMPONENTS ── */
+.row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.col{flex:1;min-width:200px}
+.panel{background:var(--s1);border:1px solid var(--b1);border-radius:var(--r2);overflow:hidden;margin-bottom:12px}
+.ph{background:var(--s2);padding:9px 14px;border-bottom:1px solid var(--b1);font-size:10px;font-family:var(--mono);color:var(--ink3);letter-spacing:.7px;text-transform:uppercase;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ph-title{display:flex;align-items:center;gap:6px}
+.pb{padding:14px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.g5{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+
+/* ── METRIC CARDS ── */
+.mcard{background:var(--s2);border-radius:var(--r);padding:12px 14px}
+.mcard-label{font-size:9px;font-family:var(--mono);color:var(--ink3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
+.mcard-val{font-size:22px;font-weight:700;font-family:var(--mono);color:var(--ink)}
+.mcard-sub{font-size:10px;color:var(--ink3);margin-top:3px;font-family:var(--mono)}
+.mcard.call .mcard-val{color:var(--call)}
+.mcard.put .mcard-val{color:var(--put)}
+.mcard.amber .mcard-val{color:var(--amber)}
+.mcard.blue .mcard-val{color:var(--blue)}
+
+/* ── FIELDS ── */
+.f{display:flex;flex-direction:column;gap:4px}
+.f label{font-size:9px;font-family:var(--mono);color:var(--ink3);letter-spacing:.5px;text-transform:uppercase}
+.f input,.f select{background:var(--s2);border:1px solid var(--b1);border-radius:6px;color:var(--ink);font-family:var(--mono);font-size:12px;padding:7px 10px;outline:none;transition:border-color .15s;width:100%}
+.f input:focus,.f select:focus{border-color:var(--call)}
+.f select option{background:var(--s2)}
+
+/* ── BUTTONS ── */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 16px;border-radius:var(--r);font-family:var(--font);font-size:13px;font-weight:600;cursor:pointer;border:none;transition:all .15s}
+.btn-primary{background:var(--call);color:#000;width:100%}
+.btn-primary:hover:not(:disabled){background:#00ff8a;transform:translateY(-1px)}
+.btn-primary:disabled{background:var(--b2);color:var(--ink3);cursor:not-allowed;transform:none}
+.btn-sm{background:transparent;border:1px solid var(--b2);color:var(--ink2);font-size:11px;padding:5px 12px}
+.btn-sm:hover{border-color:var(--call);color:var(--call)}
+.btn-blue{background:var(--blue-dim);border:1px solid var(--blue-border);color:var(--blue);font-size:11px;padding:5px 12px}
+.spin{width:12px;height:12px;border:2px solid rgba(0,0,0,.3);border-top-color:#000;border-radius:50%;animation:rot .6s linear infinite;flex-shrink:0}
+.spin-w{width:12px;height:12px;border:2px solid rgba(255,255,255,.2);border-top-color:var(--call);border-radius:50%;animation:rot .6s linear infinite;flex-shrink:0}
+@keyframes rot{to{transform:rotate(360deg)}}
+
+/* ── STATUS BAR ── */
+.status-bar{display:flex;align-items:flex-start;gap:8px;padding:8px 12px;border-radius:var(--r);font-size:11px;font-family:var(--mono);margin-bottom:12px;line-height:1.6}
+.sb-load{background:var(--amber-dim);border:1px solid var(--amber-border);color:var(--amber)}
+.sb-ok{background:var(--call-dim);border:1px solid var(--call-border);color:var(--call)}
+.sb-err{background:var(--put-dim);border:1px solid var(--put-border);color:var(--put)}
+
+/* ── TABLES ── */
+.tbl-wrap{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:11px;font-family:var(--mono)}
+.tbl th{padding:6px 10px;text-align:right;font-size:9px;color:var(--ink3);letter-spacing:.5px;text-transform:uppercase;border-bottom:1px solid var(--b1);white-space:nowrap;position:sticky;top:0;background:var(--s1)}
+.tbl th.left{text-align:left}
+.tbl th.center{text-align:center}
+.tbl td{padding:6px 10px;text-align:right;border-bottom:1px solid rgba(42,48,80,.4);color:var(--ink);white-space:nowrap}
+.tbl td.left{text-align:left}
+.tbl td.center{text-align:center}
+.tbl tr:hover td{background:rgba(42,48,80,.3)}
+.tbl .atm td{background:rgba(255,171,64,.05)}
+.tbl .atm td.center{background:rgba(255,171,64,.15);color:var(--amber);font-weight:600}
+.tbl .rec td{background:rgba(0,230,118,.07)}
+.tbl .recp td{background:rgba(255,82,82,.07)}
+.tbl .pos{color:var(--call);font-weight:600}
+.tbl .neg{color:var(--put);font-weight:600}
+.tbl .ce{color:var(--call);font-weight:600}
+.tbl .pe{color:var(--put);font-weight:600}
+.rec-tag{display:inline-block;background:var(--s1);color:var(--call);border:1px solid var(--call-border);padding:1px 5px;border-radius:3px;font-size:8px;margin-left:3px}
+
+/* ── BADGES ── */
+.badge{padding:2px 8px;border-radius:12px;font-size:9px;font-family:var(--mono);font-weight:700;letter-spacing:.3px}
+.b-call{background:var(--call-dim);border:1px solid var(--call-border);color:var(--call)}
+.b-put{background:var(--put-dim);border:1px solid var(--put-border);color:var(--put)}
+.b-amber{background:var(--amber-dim);border:1px solid var(--amber-border);color:var(--amber)}
+.b-blue{background:var(--blue-dim);border:1px solid var(--blue-border);color:var(--blue)}
+.b-gray{background:var(--s3);border:1px solid var(--b2);color:var(--ink2)}
+.b-hi{background:var(--put-dim);border:1px solid var(--put-border);color:var(--put)}
+.b-med{background:var(--amber-dim);border:1px solid var(--amber-border);color:var(--amber)}
+.b-lo{background:var(--s3);border:1px solid var(--b2);color:var(--ink2)}
+
+/* ── STRIKE HERO ── */
+.strike-hero{background:var(--s2);padding:14px;border-bottom:1px solid var(--b1);display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+.sh-big{font-size:30px;font-weight:700;font-family:var(--mono);letter-spacing:-1px}
+.sh-info{display:flex;flex-direction:column;gap:2px}
+.sh-lbl{font-size:8px;font-family:var(--mono);color:var(--ink3);text-transform:uppercase;letter-spacing:.5px}
+.sh-val{font-size:12px;font-weight:600;font-family:var(--mono);color:var(--ink)}
+.sh-val.g{color:var(--call)}.sh-val.a{color:var(--amber)}.sh-val.r{color:var(--put)}
+
+/* ── LEVELS GRID ── */
+.lvls{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--b1)}
+.lv{background:var(--s1);padding:10px 12px}
+.lv-lbl{font-size:8px;font-family:var(--mono);color:var(--ink3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.lv-val{font-size:14px;font-weight:700;font-family:var(--mono)}
+.lv-sub{font-size:9px;color:var(--ink3);font-family:var(--mono);margin-top:2px}
+
+/* ── PNL STRIP ── */
+.pnl-strip{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:var(--b1)}
+.pnl-cell{background:var(--s2);padding:10px 12px}
+.pnl-lbl{font-size:8px;font-family:var(--mono);color:var(--ink3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px}
+.pnl-val{font-size:16px;font-weight:700;font-family:var(--mono)}
+
+/* ── INNER TABS ── */
+.itabs{display:flex;border-bottom:1px solid var(--b1);background:var(--s1)}
+.itab{padding:8px 14px;font-size:11px;font-family:var(--mono);color:var(--ink3);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.itab.on{color:var(--call);border-bottom-color:var(--call)}
+.itc{display:none;padding:14px}
+.itc.on{display:block}
+
+/* ── PROB BARS ── */
+.pb-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.pb-lbl{font-size:11px;color:var(--ink2);width:180px;flex-shrink:0}
+.pb-track{flex:1;height:6px;background:var(--s3);border-radius:3px;overflow:hidden}
+.pb-fill{height:100%;border-radius:3px;transition:width .5s}
+.pb-pct{font-size:11px;font-family:var(--mono);font-weight:600;width:40px;text-align:right}
+
+/* ── PROSE ── */
+.plbl{font-size:8px;font-family:var(--mono);color:var(--call);letter-spacing:.8px;text-transform:uppercase;margin-bottom:6px;margin-top:12px}
+.plbl:first-child{margin-top:0}
+.ptxt{font-size:12px;color:var(--ink2);line-height:1.8}
+.ptxt strong{color:var(--ink);font-weight:600}
+.rl{list-style:none}
+.rl li{padding:4px 0;border-bottom:1px solid var(--b1);font-size:12px;color:var(--ink2);display:flex;gap:8px}
+.rl li:last-child{border-bottom:none}
+.rl li::before{content:'⚠';font-size:10px;flex-shrink:0;margin-top:2px;color:var(--put)}
+.verdict-box{border-radius:var(--r);padding:10px 13px;font-size:12px;line-height:1.8;margin-top:8px}
+.raw-box{background:#000;border-radius:var(--r);padding:12px;font-family:var(--mono);font-size:9px;color:var(--ink3);overflow:auto;max-height:280px;white-space:pre;line-height:1.5}
+
+/* ── TECHNICALS ── */
+.tech-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.tech-card{background:var(--s2);border-radius:var(--r);padding:10px 12px;border-left:3px solid var(--b2)}
+.tech-card.bull{border-left-color:var(--call)}
+.tech-card.bear{border-left-color:var(--put)}
+.tech-card.neu{border-left-color:var(--amber)}
+.tc-name{font-size:9px;font-family:var(--mono);color:var(--ink3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.tc-val{font-size:16px;font-weight:700;font-family:var(--mono)}
+.tc-sig{font-size:9px;margin-top:2px;font-family:var(--mono)}
+
+/* ── AI CHAT ── */
+.chat-box{display:flex;flex-direction:column;gap:10px;max-height:340px;overflow-y:auto;margin-bottom:12px;padding-right:4px}
+.chat-msg{padding:10px 12px;border-radius:var(--r);font-size:12px;line-height:1.7;max-width:90%}
+.chat-user{background:var(--blue-dim);border:1px solid var(--blue-border);color:var(--ink);align-self:flex-end;margin-left:auto}
+.chat-ai{background:var(--s2);border:1px solid var(--b1);color:var(--ink2);align-self:flex-start}
+.chat-ai strong{color:var(--call)}
+.chat-input-row{display:flex;gap:8px}
+.chat-input{flex:1;background:var(--s2);border:1px solid var(--b1);border-radius:var(--r);color:var(--ink);font-family:var(--font);font-size:12px;padding:8px 12px;outline:none}
+.chat-input:focus{border-color:var(--blue)}
+
+/* ── GAINERS/LOSERS ── */
+.gl-row{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--b1)}
+.gl-row:last-child{border-bottom:none}
+.gl-sym{font-size:12px;font-weight:600;font-family:var(--mono);color:var(--ink)}
+.gl-name{font-size:10px;color:var(--ink3);margin-top:1px}
+.gl-chg{font-size:12px;font-weight:700;font-family:var(--mono)}
+
+/* ── OI ANALYSIS ── */
+.oi-bar-row{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.oi-label{font-size:10px;font-family:var(--mono);color:var(--ink2);width:80px;flex-shrink:0;text-align:right}
+.oi-track{flex:1;height:18px;background:var(--s3);border-radius:3px;overflow:hidden;position:relative}
+.oi-fill{height:100%;border-radius:3px;display:flex;align-items:center;padding-left:6px;font-size:9px;font-family:var(--mono);font-weight:600}
+.oi-val{font-size:10px;font-family:var(--mono);color:var(--ink3);width:70px;flex-shrink:0}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:var(--s1)}
+::-webkit-scrollbar-thumb{background:var(--b2);border-radius:2px}
+
+/* ── MISC ── */
+.divider{border:none;border-top:1px solid var(--b1);margin:12px 0}
+.empty{text-align:center;color:var(--ink3);font-size:12px;padding:32px;font-family:var(--mono)}
+.loading-overlay{display:flex;align-items:center;justify-content:center;gap:8px;padding:40px;color:var(--ink3);font-size:12px;font-family:var(--mono)}
+.ticker-tape{font-size:11px;font-family:var(--mono);color:var(--ink3)}
+
+@media(max-width:680px){
+  .g2,.g3,.g4,.g5{grid-template-columns:1fr 1fr}
+  .lvls{grid-template-columns:repeat(3,1fr)}
+  .pnl-strip{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- ── TOP NAV ── -->
+<div class="topnav">
+  <div class="logo">
+    <div class="logo-sq">N</div>
+    NSE F&O <span style="color:var(--call);margin-left:4px">AI</span>
+  </div>
+  <div class="market-pills" id="marketPills">
+    <div class="mpill">Loading market data...</div>
+  </div>
+  <div class="nav-status">
+    <div class="status-dot live" id="statusDot"></div>
+    <span id="statusText">LIVE</span>
+  </div>
+</div>
+
+<!-- ── MAIN TABS ── -->
+<div class="main-tabs">
+  <div class="mtab on"  onclick="switchMain('analyser',this)"><span class="ti">🎯</span> Option Analyser</div>
+  <div class="mtab"     onclick="switchMain('dashboard',this)"><span class="ti">📊</span> Trade Dashboard</div>
+  <div class="mtab"     onclick="switchMain('chain',this)"><span class="ti">🔗</span> Live Chain</div>
+  <div class="mtab"     onclick="switchMain('oi',this)"><span class="ti">📈</span> OI Analysis</div>
+  <div class="mtab"     onclick="switchMain('market',this)"><span class="ti">🌐</span> Market Overview</div>
+  <div class="mtab"     onclick="switchMain('technicals',this)"><span class="ti">📉</span> Technicals</div>
+  <div class="mtab"     onclick="switchMain('ai',this)"><span class="ti">🤖</span> AI Insights</div>
+</div>
+
+<!-- ── CONTENT ── -->
+<div class="content">
+
+<!-- ══════════════════════════════════════════════════════════
+     TAB 1: OPTION ANALYSER
+══════════════════════════════════════════════════════════ -->
+<div class="tab-page on" id="page-analyser">
+  <div class="row">
+    <div class="col" style="max-width:320px">
+      <div class="panel">
+        <div class="ph"><span class="ph-title">⚙ Trade Parameters</span></div>
+        <div class="pb">
+          <div class="g2" style="margin-bottom:10px">
+            <div class="f"><label>Symbol</label><input id="a-sym" value="LTM" oninput="this.value=this.value.toUpperCase()"></div>
+            <div class="f"><label>Type</label>
+              <select id="a-type"><option value="equity">Stock</option><option value="index">Index</option></select>
+            </div>
+          </div>
+          <div class="f" style="margin-bottom:10px"><label>Expiry</label><input id="a-expiry" value="30-Mar-2026"></div>
+          <div class="g2" style="margin-bottom:10px">
+            <div class="f"><label>Direction</label>
+              <select id="a-dir"><option value="CALL">CALL ▲</option><option value="PUT">PUT ▼</option></select>
+            </div>
+            <div class="f"><label>Conviction</label>
+              <select id="a-conv"><option value="HIGH">HIGH 🔥</option><option value="MEDIUM">MEDIUM ⚡</option><option value="LOW">LOW 📌</option></select>
+            </div>
+          </div>
+          <div class="g2" style="margin-bottom:10px">
+            <div class="f"><label>OI % Change</label><input id="a-oi" value="+9.41%"></div>
+            <div class="f"><label>Max Risk (₹)</label><input id="a-risk" type="number" value="10000"></div>
+          </div>
+          <div class="f" style="margin-bottom:12px"><label>Context (optional)</label><input id="a-ctx" placeholder="Near resistance, crude risk..."></div>
+          <button class="btn btn-primary" id="a-btn" onclick="runAnalyse()">
+            Fetch Chain + AI Analysis
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick links -->
+      <div class="panel">
+        <div class="ph"><span class="ph-title">⚡ Quick Analyse</span></div>
+        <div class="pb" style="display:flex;flex-wrap:wrap;gap:6px">
+          <button class="btn-sm btn" onclick="quickAnalyse('LTM','CALL','+9.41%')">LTM CALL</button>
+          <button class="btn-sm btn" onclick="quickAnalyse('HDFCBANK','CALL','+6.0%')">HDFC CALL</button>
+          <button class="btn-sm btn" onclick="quickAnalyse('INDUSINDBK','PUT','+0.95%')">INDUSIND PUT</button>
+          <button class="btn-sm btn" onclick="quickAnalyse('NIFTY','CALL','+1.14%','index')">NIFTY CALL</button>
+          <button class="btn-sm btn" onclick="quickAnalyse('BANKNIFTY','PUT','-0.5%','index')">BANKNIFTY PUT</button>
+          <button class="btn-sm btn" onclick="quickAnalyse('ITC','CALL','+1.2%')">ITC CALL</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div id="a-status" style="display:none"></div>
+      <div id="a-result">
+        <div class="empty">
+          Fill parameters and click "Fetch Chain + AI Analysis" to get a live trade setup with real NSE data.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     TAB 2: TRADE DASHBOARD
+══════════════════════════════════════════════════════════ -->
+<div class="tab-page" id="page-dashboard">
+  <div id="dash-empty" class="empty">Run at least one analysis first. Results will appear here as a consolidated trade dashboard.</div>
+  <div id="dash-content" style="display:none">
+    <div class="g4" id="dash-stats" style="margin-bottom:12px"></div>
+    <div class="row">
+      <div class="col" style="min-width:280px">
+        <div class="panel">
+          <div class="ph"><span class="ph-title">📋 Trade Setup</span></div>
+          <div id="dash-setup"></div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="panel">
+          <div class="ph"><span class="ph-title">📊 P&L Scenarios</span></div>
+          <div class="pb" id="dash-scenarios"></div>
+        </div>
+        <div class="panel">
+          <div class="ph"><span class="ph-title">⚠ Risk Factors</span></div>
+          <div class="pb" id="dash-risks"></div>
+        </div>
+      </div>
+      <div class="col" style="min-width:240px">
+        <div class="panel">
+          <div class="ph"><span class="ph-title">🎯 Probability</span></div>
+          <div class="pb" id="dash-prob"></div>
+        </div>
+        <div class="panel">
+          <div class="ph"><span class="ph-title">📝 Execution Plan</span></div>
+          <div class="pb" id="dash-exec"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     TAB 3: LIVE CHAIN
+══════════════════════════════════════════════════════════ -->
+<div class="tab-page" id="page-chain">
+  <div class="panel">
+    <div class="ph">
+      <span class="ph-title">🔗 Live Option Chain</span>
+      <div style="display:flex;gap:8px;align-items:center">
+        <div class="f" style="flex-direction:row;align-items:center;gap:6px">
+          <input id="c-sym" value="LTM" style="width:90px;padding:4px 8px;font-size:11px" oninput="this.value=this.value.toUpperCase()">
+          <select id="c-type" style="padding:4px 8px;font-size:11px;background:var(--s2);border:1px solid var(--b1);border-radius:6px;color:var(--ink)">
+            <option value="equity">Stock</option>
+            <option value="index">Index</option>
+          </select>
+          <input id="c-expiry" value="30-Mar-2026" style="width:120px;padding:4px 8px;font-size:11px">
+        </div>
+        <button class="btn btn-sm" onclick="loadChain()">Load Chain</button>
+      </div>
+    </div>
+    <div id="c-status" style="display:none;margin:8px 12px"></div>
+    <div class="g4" id="c-stats" style="padding:12px;gap:8px"></div>
+    <div id="c-table">
+      <div class="empty">Enter symbol and click Load Chain to see live option chain from NSE.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     TAB 4: OI ANALYSIS
+══════════════════════════════════════════════════════════ -->
+<div class="tab-page" id="page-oi">
+  <div class="row">
+    <div class="col" style="max-width:260px">
+      <div class="panel">
+        <div class="ph"><span class="ph-title">⚙ OI Settings</span></div>
+        <div class="pb">
+          <div class="f" style="margin-bottom:10px">
+            <label>Symbol</label>
+            <input id="oi-sym" value="LTM" oninput="this.value=this.value.toUpperCase()">
+          </div>
+          <div class="f" style="margin-bottom:10px">
+            <label>Type</label>
+            <select id="oi-type"><option value="equity">Stock</option><option value="index">Index</option></select>
+          </div>
+          <div class="f" style="margin-bottom:12px">
+            <label>Expiry Filter</label>
+            <input id="oi-expiry" value="30-Mar-2026">
+          </div>
+          <button class="btn btn-primary" onclick="loadOI()">Analyse OI</button>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div id="oi-status" style="display:none"></div>
+      <div id="oi-result">
+        <div class="empty">Load OI data to see Call vs Put buildup, support/resistance levels and PCR ratio.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     TAB 5: MARKET OVERVIEW
+══════════════════════════════════════════════════════════ -->
+<div class="tab-page" id="page-market">
+  <div id="mkt-status" style="display:none"></div>
+  <div class="row">
+    <div class="col" style="max-width:200px">
+      <div class="panel">
+        <div class="ph"><span class="ph-title">🕐 Market Status</span></div>
+        <div class="pb" id="mkt-status-card">
+          <div class="empty">Loading...</div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="panel">
+        <div class="ph">
+          <span class="ph-title">📈 Gainers & Losers</span>
+          <div style="display:flex;gap:6px">
+            <select id="gl-index" style="padding:3px 8px;font-size:10px;background:var(--s2);border:1px solid var(--b1);border-radius:4px;color:var(--ink)">
+              <option value="NIFTY 50">NIFTY 50</option>
+              <option value="NIFTY BANK">BANK NIFTY</option>
+              <option value="NIFTY IT">NIFTY IT</option>
+              <option value="NIFTY FMCG">NIFTY FMCG</option>
+              <option value="NIFTY PHARMA">NIFTY PHARMA</option>
+            </select>
+            <button class="btn btn-sm" onclick="loadGL()">Load</button>
+          </div>
+        </div>
+        <div class="g2" id="gl-content" style="padding:12px;gap:16px">
+          <div class="empty" style="grid-column:1/-1">Click Load to see top gainers and losers.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="ph">
+      <span class="ph-title">🌐 All Indices</span>
+      <button class="btn btn-sm" onclick="loadIndices()">Refresh</button>
+    </div>
+    <div id="indices-content">
+      <div class="empty">Click Refresh to load all NSE indices.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     TAB 6: TECHNICALS
+══════════════════════════════════════════════════════════ -->
+<div class="tab-page" id="page-technicals">
+  <div class="panel">
+    <div class="ph">
+      <span class="ph-title">📉 Technical Indicators</span>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input id="t-sym" value="LTM" style="width:90px;padding:4px 8px;font-size:11px" oninput="this.value=this.value.toUpperCase()">
+        <button class="btn btn-sm" onclick="loadTechnicals()">Analyse</button>
+      </div>
+    </div>
+    <div id="t-status" style="display:none;margin:8px 12px"></div>
+    <div id="t-result">
+      <div class="empty">Enter a symbol and click Analyse to load live technical indicators from NSE.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     TAB 7: AI INSIGHTS
+══════════════════════════════════════════════════════════ -->
+<div class="tab-page" id="page-ai">
+  <div class="row">
+    <div class="col" style="max-width:280px">
+      <div class="panel">
+        <div class="ph"><span class="ph-title">💡 Quick Questions</span></div>
+        <div class="pb" style="display:flex;flex-direction:column;gap:6px">
+          <button class="btn btn-sm btn" style="text-align:left;justify-content:flex-start" onclick="askQuestion('What is the current market trend based on Nifty OI data?')">Market trend today?</button>
+          <button class="btn btn-sm btn" style="text-align:left;justify-content:flex-start" onclick="askQuestion('Should I buy calls or puts given VIX is elevated at 23?')">Call or put in high VIX?</button>
+          <button class="btn btn-sm btn" style="text-align:left;justify-content:flex-start" onclick="askQuestion('What is the best strike selection strategy for weekly expiry?')">Best strike strategy?</button>
+          <button class="btn btn-sm btn" style="text-align:left;justify-content:flex-start" onclick="askQuestion('Explain theta decay impact on options with 10 days to expiry')">Theta decay explained?</button>
+          <button class="btn btn-sm btn" style="text-align:left;justify-content:flex-start" onclick="askQuestion('What is PCR ratio and how to use it for trading?')">PCR ratio explained?</button>
+          <button class="btn btn-sm btn" style="text-align:left;justify-content:flex-start" onclick="askQuestion('When should I exit a losing options trade?')">When to exit losers?</button>
+          <button class="btn btn-sm btn" style="text-align:left;justify-content:flex-start" onclick="askQuestion('How to use OI buildup data to find support and resistance?')">OI for support/resistance?</button>
+          <button class="btn btn-sm btn" style="text-align:left;justify-content:flex-start" onclick="askQuestion('What is the 2% rule in F&O risk management?')">2% risk management rule?</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="ph"><span class="ph-title">📋 Context from Last Trade</span></div>
+        <div class="pb">
+          <div id="ai-context" style="font-size:11px;color:var(--ink3);font-family:var(--mono);line-height:1.7">No trade analysed yet. Run an analysis first to give AI context.</div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="panel" style="height:calc(100vh - 200px);display:flex;flex-direction:column">
+        <div class="ph"><span class="ph-title">🤖 AI Trading Assistant (Groq)</span></div>
+        <div class="chat-box" id="chat-box" style="flex:1;padding:14px">
+          <div class="chat-msg chat-ai">
+            Hello! I am your NSE F&O AI assistant powered by Groq. Ask me anything about options trading, OI analysis, strike selection, or market outlook. Run a trade analysis first to give me context about your current position.
+          </div>
+        </div>
+        <div style="padding:12px;border-top:1px solid var(--b1)">
+          <div class="chat-input-row">
+            <input class="chat-input" id="chat-input" placeholder="Ask anything about F&O trading..." onkeydown="if(event.key==='Enter')sendChat()">
+            <button class="btn btn-primary" style="width:auto;padding:8px 16px" onclick="sendChat()">Send</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- end .content -->
+
+<script>
+// ── STATE ────────────────────────────────────────────────────
+let lastTrade = null
+let chatHistory = []
+
+// ── HELPERS ──────────────────────────────────────────────────
+const $ = id => document.getElementById(id)
+const fN = (n,d=2) => { if(n==null||isNaN(+n))return'—'; return '₹'+(+n).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d}) }
+const fI = n => n==null?'—':'₹'+Math.round(+n).toLocaleString('en-IN')
+const pc = n => { if(n==null||isNaN(+n))return'—'; return(+n>0?'+':'')+((+n)*1).toFixed(2)+'%' }
+const fV = v => v>=1e7?(v/1e7).toFixed(1)+'Cr':v>=1e5?(v/1e5).toFixed(1)+'L':v.toLocaleString('en-IN')
+
+function ss(elId, type, html) {
+  const el = $(elId)
+  if(!el) return
+  el.style.display = 'flex'
+  el.className = 'status-bar sb-' + type
+  el.innerHTML = (type==='load'?'<div class="spin-w" style="flex-shrink:0"></div>':'') + '<div>' + html + '</div>'
+}
+
+function switchMain(name, el) {
+  document.querySelectorAll('.mtab').forEach(t => t.classList.remove('on'))
+  document.querySelectorAll('.tab-page').forEach(t => t.classList.remove('on'))
+  el.classList.add('on')
+  $('page-' + name).classList.add('on')
+}
+
+function switchInner(prefix, name, el) {
+  document.querySelectorAll(`[id^="${prefix}-itab-"]`).forEach(t => t.classList.remove('on'))
+  document.querySelectorAll(`[id^="${prefix}-itc-"]`).forEach(t => t.classList.remove('on'))
+  el.classList.add('on')
+  $(`${prefix}-itc-${name}`).classList.add('on')
+}
+
+// ── MARKET STATUS BAR ────────────────────────────────────────
+async function loadMarketBar() {
+  try {
+    const d = await fetch('/market-status').then(r => r.json())
+    const markets = d.marketState || []
+    const pills = markets.slice(0, 8).map(m => {
+      const up = (m.percentChange || 0) >= 0
+      return `<div class="mpill ${up?'up':'dn'}">
+        ${m.index || m.market} <span>${m.last?.toLocaleString('en-IN') || ''} (${up?'+':''}${(m.percentChange||0).toFixed(2)}%)</span>
+      </div>`
+    }).join('')
+    $('marketPills').innerHTML = pills || '<div class="mpill">Market data loaded</div>'
+  } catch(e) {
+    $('marketPills').innerHTML = '<div class="mpill">NSE server at localhost:3000 — start with OPENAI_API_KEY=dummy npm start</div>'
+    $('statusDot').className = 'status-dot off'
+    $('statusText').textContent = 'OFFLINE'
+  }
+}
+
+// ── TAB 1: OPTION ANALYSER ───────────────────────────────────
+function quickAnalyse(sym, dir, oi, type='equity') {
+  $('a-sym').value = sym
+  $('a-dir').value = dir
+  $('a-oi').value = oi
+  $('a-type').value = type
+  runAnalyse()
+}
+
+async function runAnalyse() {
+  const sym = $('a-sym').value.trim().toUpperCase()
+  const type = $('a-type').value
+  const expiry = $('a-expiry').value.trim()
+  const dir = $('a-dir').value
+  const oi = $('a-oi').value.trim()
+  const conv = $('a-conv').value
+  const risk = +$('a-risk').value || 10000
+  const ctx = $('a-ctx').value.trim()
+  if (!sym) { ss('a-status', 'err', 'Please enter a symbol.'); return }
+  const btn = $('a-btn')
+  btn.disabled = true
+  btn.innerHTML = '<div class="spin"></div> Fetching live NSE chain...'
+  ss('a-status', 'load', `Connecting to NSE → fetching <strong>${sym}</strong> option chain...`)
+  $('a-result').innerHTML = '<div class="loading-overlay"><div class="spin-w"></div> Analysing with Groq AI...</div>'
+  try {
+    const res = await fetch('/analyse', { method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ symbol: sym, symType: type, direction: dir, oiChg: oi, expiry, conviction: conv, risk, context: ctx }) })
+    const t = await res.json()
+    if (!res.ok || t.error) throw new Error(t.error || 'Server error')
+    lastTrade = t
+    renderAnalyseResult(t)
+    updateDashboard(t)
+    updateAIContext(t)
+    ss('a-status', 'ok', `Done — <strong>${t.recommended_strike} ${t.option_type}</strong> recommended · LTP: <strong>${fN(t.real_ltp)}</strong> · Prob profit: <strong>${(+(t.prob_profit||0)).toFixed(1)}%</strong>`)
+  } catch(e) { ss('a-status', 'err', e.message); $('a-result').innerHTML = '<div class="empty">Analysis failed. See error above.</div>' }
+  btn.disabled = false
+  btn.innerHTML = 'Fetch Chain + AI Analysis'
+}
+
+function renderAnalyseResult(t) {
+  const isCall = t.direction === 'CALL'
+  const pI = +(t.prob_itm||0), pP = +(t.prob_profit||0), pL = 100 - pI
+  const vC = pP<30?'var(--put)':pP<40?'var(--amber)':'var(--call)'
+  const vB = pP<30?'var(--put-dim)':pP<40?'var(--amber-dim)':'var(--call-dim)'
+  const sc = isCall ? 'var(--call)' : 'var(--put)'
+
+  const rows = Array.isArray(t.chain_rows) ? t.chain_rows.map(r => {
+    const diffs = t.chain_rows.map(x => Math.abs(x.strike - (t.cmp||0)))
+    const isATM = Math.abs(r.strike-(t.cmp||0)) === Math.min(...diffs)
+    const isRec = r.strike === t.recommended_strike
+    const cls = isRec?(isCall?'rec':'recp'):isATM?'atm':''
+    const tag = isRec ? '<span class="rec-tag">REC</span>' : ''
+    return `<tr class="${cls}">
+      <td class="ce">${fN(r.ce_ltp)}</td><td class="${(+(r.ce_oi_chg_pct||0))>=0?'pos':'neg'}">${pc(r.ce_oi_chg_pct)}</td>
+      <td style="color:var(--ink3)">${r.ce_oi?(+r.ce_oi).toLocaleString('en-IN'):'—'}</td>
+      <td style="color:var(--ink3)">${r.iv?(+r.iv).toFixed(1)+'%':'—'}</td>
+      <td class="center">${(+r.strike).toLocaleString('en-IN')}${tag}</td>
+      <td style="color:var(--ink3)">${r.pe_oi?(+r.pe_oi).toLocaleString('en-IN'):'—'}</td>
+      <td class="${(+(r.pe_oi_chg_pct||0))>=0?'pos':'neg'}">${pc(r.pe_oi_chg_pct)}</td>
+      <td class="pe">${fN(r.pe_ltp)}</td>
+    </tr>`
+  }).join('') : '<tr><td colspan="8" style="text-align:center;color:var(--ink3);padding:16px">No chain data</td></tr>'
+
+  const risks = (t.risks||[]).map(r=>`<li>${r}</li>`).join('')
+
+  $('a-result').innerHTML = `
+    <div class="g5" style="margin-bottom:12px">
+      <div class="mcard"><div class="mcard-label">Strike</div><div class="mcard-val" style="font-size:18px;color:${sc}">${(+t.recommended_strike||0).toLocaleString('en-IN')} ${t.option_type||''}</div><div class="mcard-sub">${t.strike_type||''}</div></div>
+      <div class="mcard"><div class="mcard-label">Live LTP</div><div class="mcard-val" style="color:var(--call)">${fN(t.real_ltp)}</div><div class="mcard-sub">IV ${t.real_iv?(+t.real_iv).toFixed(1)+'%':'—'}</div></div>
+      <div class="mcard"><div class="mcard-label">Prob Profit</div><div class="mcard-val" style="color:${vC}">${pP.toFixed(1)}%</div><div class="mcard-sub">ITM: ${pI.toFixed(1)}%</div></div>
+      <div class="mcard"><div class="mcard-label">R : R</div><div class="mcard-val" style="color:var(--amber)">${t.rr||'—'}</div><div class="mcard-sub">${t.theta_day?'θ -₹'+Math.abs(+t.theta_day).toFixed(0)+'/day':'—'}</div></div>
+      <div class="mcard"><div class="mcard-label">Max Profit</div><div class="mcard-val" style="color:var(--call);font-size:16px">${fI(t.max_profit)}</div><div class="mcard-sub">Loss: ${fI(t.max_loss)}</div></div>
+    </div>
+
+    <div class="panel">
+      <div class="ph">
+        <span class="ph-title">${isCall?'📈':'📉'} ${t.symbol||''} ${t.expiry||''}</span>
+        <div style="display:flex;gap:6px">
+          <span class="badge ${isCall?'b-call':'b-put'}">${t.option_type||''} ${isCall?'CALL':'PUT'} BUY</span>
+          <span class="badge ${t.conviction==='HIGH'?'b-hi':t.conviction==='MEDIUM'?'b-med':'b-lo'}">${t.conviction||''}</span>
+          <span class="badge b-gray">NSE LIVE</span>
+        </div>
+      </div>
+
+      <div class="strike-hero">
+        <div><div class="sh-lbl">Recommended</div><div class="sh-big" style="color:${sc}">${(+t.recommended_strike||0).toLocaleString('en-IN')} ${t.option_type||''}</div></div>
+        <div class="sh-info"><div class="sh-lbl">LTP</div><div class="sh-val g">${fN(t.real_ltp)}</div></div>
+        <div class="sh-info"><div class="sh-lbl">IV</div><div class="sh-val a">${t.real_iv?(+t.real_iv).toFixed(1)+'%':'—'}</div></div>
+        <div class="sh-info"><div class="sh-lbl">OI</div><div class="sh-val">${t.real_oi?(+t.real_oi).toLocaleString('en-IN'):'—'}</div></div>
+        <div class="sh-info"><div class="sh-lbl">OI Chg</div><div class="sh-val g">${pc(t.real_oi_chg_pct)}</div></div>
+        <div class="sh-info"><div class="sh-lbl">Volume</div><div class="sh-val">${t.real_volume?(+t.real_volume).toLocaleString('en-IN'):'—'}</div></div>
+        <div class="sh-info"><div class="sh-lbl">Delta</div><div class="sh-val">${t.real_delta?(+t.real_delta).toFixed(3):'—'}</div></div>
+        <div class="sh-info"><div class="sh-lbl">CMP</div><div class="sh-val">${fN(t.cmp)}</div></div>
+        <div class="sh-info"><div class="sh-lbl">Breakeven</div><div class="sh-val a">${fN(t.breakeven)}</div></div>
+        <div class="sh-info"><div class="sh-lbl">Lot × Cost</div><div class="sh-val a">${t.lot_size||'—'} × ${fI(t.total_cost)}</div></div>
+      </div>
+
+      <div class="lvls">
+        <div class="lv"><div class="lv-lbl">Entry</div><div class="lv-val" style="color:var(--blue)">${fN(t.entry_price)}</div></div>
+        <div class="lv"><div class="lv-lbl">Target 1</div><div class="lv-val" style="color:var(--call)">${fN(t.target1)}</div><div class="lv-sub">prem ${fN(t.prem_target1)}</div></div>
+        <div class="lv"><div class="lv-lbl">Target 2</div><div class="lv-val" style="color:var(--call2)">${fN(t.target2)}</div><div class="lv-sub">prem ${fN(t.prem_target2)}</div></div>
+        <div class="lv"><div class="lv-lbl">Stop Loss</div><div class="lv-val" style="color:var(--put)">${fN(t.stoploss)}</div><div class="lv-sub">prem ${fN(t.prem_sl)}</div></div>
+        <div class="lv"><div class="lv-lbl">R : R</div><div class="lv-val" style="color:var(--amber)">${t.rr||'—'}</div></div>
+      </div>
+      <div class="pnl-strip">
+        <div class="pnl-cell"><div class="pnl-lbl">Max Profit</div><div class="pnl-val" style="color:var(--call)">${fI(t.max_profit)}</div></div>
+        <div class="pnl-cell"><div class="pnl-lbl">Max Loss</div><div class="pnl-val" style="color:var(--put)">${fI(t.max_loss)}</div></div>
+        <div class="pnl-cell"><div class="pnl-lbl">Theta / Day</div><div class="pnl-val" style="color:var(--amber)">${t.theta_day?'-₹'+Math.abs(+t.theta_day).toFixed(0):'—'}</div></div>
+      </div>
+
+      <div class="itabs">
+        <div class="itab on" id="an-itab-analysis" onclick="switchInner('an','analysis',this)">Analysis</div>
+        <div class="itab" id="an-itab-chain" onclick="switchInner('an','chain',this)">Live Chain</div>
+        <div class="itab" id="an-itab-prob" onclick="switchInner('an','prob',this)">Probabilities</div>
+        <div class="itab" id="an-itab-raw" onclick="switchInner('an','raw',this)">Raw JSON</div>
+      </div>
+      <div class="itc on" id="an-itc-analysis">
+        <div class="plbl">OI Signal</div><div class="ptxt">${t.oi_signal||'—'}</div>
+        <div class="plbl">Why This Strike</div><div class="ptxt">${t.why_this_strike||'—'}</div>
+        <div class="plbl">Entry Timing</div><div class="ptxt">${t.entry_timing||'—'}</div>
+        <div class="plbl">Exit Plan</div><div class="ptxt">${t.exit_plan||'—'}</div>
+        <div class="plbl">Key Risks</div><ul class="rl">${risks}</ul>
+        <div class="verdict-box" style="background:${vB};color:${vC}">${t.note||'—'}</div>
+        ${t.alt_strike?`<div style="background:var(--s2);border:1px solid var(--b1);border-radius:var(--r);padding:10px 12px;margin-top:8px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:12px">
+          <div><div style="font-size:9px;font-family:var(--mono);color:var(--ink3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px">Alternative</div>
+          <div style="font-family:var(--mono);font-weight:600;color:var(--ink)">${(+t.alt_strike).toLocaleString('en-IN')} ${t.option_type||''}</div></div>
+          <div style="flex:1;color:var(--ink2)">${t.alt_reason||''}</div></div>`:''}
+      </div>
+      <div class="itc" id="an-itc-chain">
+        <div class="tbl-wrap"><table class="tbl"><thead><tr>
+          <th style="color:var(--call)">CE LTP</th><th style="color:var(--call)">CE OI%</th><th style="color:var(--call)">CE OI</th><th>IV</th>
+          <th class="center">Strike</th>
+          <th style="color:var(--put)">PE OI</th><th style="color:var(--put)">PE OI%</th><th style="color:var(--put)">PE LTP</th>
+        </tr></thead><tbody>${rows}</tbody></table></div>
+      </div>
+      <div class="itc" id="an-itc-prob">
+        <div class="pb-row"><span class="pb-lbl">Prob stock ITM at expiry</span><div class="pb-track"><div class="pb-fill" style="width:${Math.max(2,pI)}%;background:var(--call)"></div></div><span class="pb-pct" style="color:var(--call)">${pI.toFixed(1)}%</span></div>
+        <div class="pb-row"><span class="pb-lbl">Prob above breakeven</span><div class="pb-track"><div class="pb-fill" style="width:${Math.max(2,pP)}%;background:var(--call2)"></div></div><span class="pb-pct" style="color:var(--call)">${pP.toFixed(1)}%</span></div>
+        <div class="pb-row"><span class="pb-lbl">Prob expiring worthless</span><div class="pb-track"><div class="pb-fill" style="width:${Math.max(2,pL)}%;background:var(--put)"></div></div><span class="pb-pct" style="color:var(--put)">${pL.toFixed(1)}%</span></div>
+        <div style="font-size:10px;color:var(--ink3);font-family:var(--mono);margin-top:10px;padding-top:10px;border-top:1px solid var(--b1)">Black-Scholes N(d2) · IV from live NSE · r=6.5%</div>
+      </div>
+      <div class="itc" id="an-itc-raw">
+        <div class="raw-box">${JSON.stringify(t, null, 2).substring(0, 4000)}</div>
+      </div>
+    </div>`
+}
+
+// ── TAB 2: TRADE DASHBOARD ───────────────────────────────────
+function updateDashboard(t) {
+  if (!t) return
+  const isCall = t.direction === 'CALL'
+  const sc = isCall ? 'var(--call)' : 'var(--put)'
+  const pP = +(t.prob_profit||0)
+  const vC = pP<30?'var(--put)':pP<40?'var(--amber)':'var(--call)'
+
+  $('dash-empty').style.display = 'none'
+  $('dash-content').style.display = 'block'
+
+  $('dash-stats').innerHTML = `
+    <div class="mcard"><div class="mcard-label">Position</div><div class="mcard-val" style="color:${sc};font-size:16px">${t.symbol} ${t.recommended_strike} ${t.option_type}</div><div class="mcard-sub">${t.expiry}</div></div>
+    <div class="mcard"><div class="mcard-label">Entry Cost</div><div class="mcard-val amber">${fI(t.total_cost)}</div><div class="mcard-sub">${t.lot_size} lot × ${fN(t.real_ltp)}</div></div>
+    <div class="mcard"><div class="mcard-label">Breakeven</div><div class="mcard-val">${fN(t.breakeven)}</div><div class="mcard-sub">CMP: ${fN(t.cmp)}</div></div>
+    <div class="mcard"><div class="mcard-label">Probability</div><div class="mcard-val" style="color:${vC}">${pP.toFixed(1)}%</div><div class="mcard-sub">Prob of profit</div></div>`
+
+  $('dash-setup').innerHTML = `
+    <div class="lvls">
+      <div class="lv"><div class="lv-lbl">Entry</div><div class="lv-val" style="color:var(--blue)">${fN(t.entry_price)}</div></div>
+      <div class="lv"><div class="lv-lbl">Target 1</div><div class="lv-val" style="color:var(--call)">${fN(t.target1)}</div><div class="lv-sub">${fN(t.prem_target1)}</div></div>
+      <div class="lv"><div class="lv-lbl">Target 2</div><div class="lv-val" style="color:var(--call2)">${fN(t.target2)}</div><div class="lv-sub">${fN(t.prem_target2)}</div></div>
+      <div class="lv"><div class="lv-lbl">Stop Loss</div><div class="lv-val" style="color:var(--put)">${fN(t.stoploss)}</div><div class="lv-sub">${fN(t.prem_sl)}</div></div>
+      <div class="lv"><div class="lv-lbl">R:R</div><div class="lv-val" style="color:var(--amber)">${t.rr||'—'}</div></div>
+    </div>
+    <div class="pnl-strip">
+      <div class="pnl-cell"><div class="pnl-lbl">Max Profit</div><div class="pnl-val" style="color:var(--call)">${fI(t.max_profit)}</div></div>
+      <div class="pnl-cell"><div class="pnl-lbl">Max Loss</div><div class="pnl-val" style="color:var(--put)">${fI(t.max_loss)}</div></div>
+      <div class="pnl-cell"><div class="pnl-lbl">Theta/Day</div><div class="pnl-val" style="color:var(--amber)">${t.theta_day?'-₹'+Math.abs(+t.theta_day).toFixed(0):'—'}</div></div>
+    </div>`
+
+  // Scenarios
+  const premPaid = +(t.real_ltp||0)
+  const lot = +(t.lot_size||75)
+  const scenarios = [
+    { label: 'Stop Loss hit', price: t.stoploss, prem: t.prem_sl, col: 'var(--put)' },
+    { label: 'Flat (breakeven)', price: t.breakeven, prem: premPaid, col: 'var(--ink3)' },
+    { label: 'Target 1 hit', price: t.target1, prem: t.prem_target1, col: 'var(--call)' },
+    { label: 'Target 2 hit', price: t.target2, prem: t.prem_target2, col: 'var(--call2)' },
+  ]
+  $('dash-scenarios').innerHTML = `<table class="tbl"><thead><tr><th class="left">Scenario</th><th>Underlying</th><th>Premium</th><th>P&L</th></tr></thead><tbody>` +
+    scenarios.map(s => {
+      const pnl = ((+(s.prem||0)) - premPaid) * lot
+      return `<tr><td class="left" style="color:${s.col}">${s.label}</td><td>${fN(s.price)}</td><td>${fN(s.prem)}</td><td style="color:${pnl>=0?'var(--call)':'var(--put)'};font-weight:600">${pnl>=0?'+':''}${fI(Math.abs(pnl)).replace('₹','')}${pnl>=0?'':' loss'}</td></tr>`
+    }).join('') + '</tbody></table>'
+
+  $('dash-risks').innerHTML = `<ul class="rl">${(t.risks||[]).map(r=>`<li>${r}</li>`).join('')}</ul>`
+
+  const pI = +(t.prob_itm||0), pL = 100-pI
+  $('dash-prob').innerHTML = `
+    <div class="pb-row"><span class="pb-lbl">ITM at expiry</span><div class="pb-track"><div class="pb-fill" style="width:${Math.max(2,pI)}%;background:var(--call)"></div></div><span class="pb-pct" style="color:var(--call)">${pI.toFixed(1)}%</span></div>
+    <div class="pb-row"><span class="pb-lbl">Profit (above BE)</span><div class="pb-track"><div class="pb-fill" style="width:${Math.max(2,pP)}%;background:var(--call2)"></div></div><span class="pb-pct" style="color:var(--call)">${pP.toFixed(1)}%</span></div>
+    <div class="pb-row"><span class="pb-lbl">Expires worthless</span><div class="pb-track"><div class="pb-fill" style="width:${Math.max(2,pL)}%;background:var(--put)"></div></div><span class="pb-pct" style="color:var(--put)">${pL.toFixed(1)}%</span></div>`
+
+  $('dash-exec').innerHTML = `
+    <div class="plbl">Entry timing</div><div class="ptxt" style="font-size:11px">${t.entry_timing||'—'}</div>
+    <div class="plbl">Exit plan</div><div class="ptxt" style="font-size:11px">${t.exit_plan||'—'}</div>
+    <div class="plbl">Trader note</div>
+    <div class="verdict-box" style="font-size:11px;background:${pP<30?'var(--put-dim)':pP<40?'var(--amber-dim)':'var(--call-dim)'};color:${vC}">${t.note||'—'}</div>`
+}
+
+// ── TAB 3: LIVE CHAIN ────────────────────────────────────────
+async function loadChain() {
+  const sym = $('c-sym').value.trim().toUpperCase()
+  const type = $('c-type').value
+  const expiry = $('c-expiry').value.trim()
+  if (!sym) return
+  ss('c-status', 'load', `Loading ${sym} option chain from NSE...`)
+  $('c-stats').innerHTML = ''
+  $('c-table').innerHTML = '<div class="loading-overlay"><div class="spin-w"></div> Loading...</div>'
+  try {
+    const ep = type === 'index' ? `/index-chain/${sym}` : `/chain/${sym}`
+    const data = await fetch(ep).then(r => r.json())
+    if (data.error) throw new Error(data.error)
+    const spot = data.records?.underlyingValue || 0
+    const allRows = data.records?.data || data.data || []
+    const filtered = expiry ? allRows.filter(r => r.expiryDate === expiry || !expiry) : allRows
+    const expiries = [...new Set(allRows.map(r => r.expiryDate))].slice(0, 6)
+
+    $('c-stats').innerHTML = `
+      <div class="mcard"><div class="mcard-label">Underlying</div><div class="mcard-val">${sym}</div><div class="mcard-sub">Spot: ${fN(spot)}</div></div>
+      <div class="mcard"><div class="mcard-label">Total Strikes</div><div class="mcard-val blue">${filtered.length}</div><div class="mcard-sub">Expiry: ${expiry||'All'}</div></div>
+      <div class="mcard"><div class="mcard-label">Expiries</div><div class="mcard-val amber">${expiries.length}</div><div class="mcard-sub">${expiries[0]||'—'}</div></div>
+      <div class="mcard"><div class="mcard-label">Data Source</div><div class="mcard-val" style="font-size:14px;color:var(--call)">NSE LIVE</div><div class="mcard-sub">Real-time</div></div>`
+
+    const rows = filtered.slice(0, 50).map(r => {
+      const ce = r.CE || {}, pe = r.PE || {}
+      const isATM = Math.abs(r.strikePrice - spot) < 50
+      return `<tr class="${isATM?'atm':''}">
+        <td class="ce">${fN(ce.lastPrice)}</td>
+        <td class="${(ce.pchangeinOpenInterest||0)>=0?'pos':'neg'}">${pc(ce.pchangeinOpenInterest)}</td>
+        <td style="color:var(--ink3)">${ce.openInterest?(+ce.openInterest).toLocaleString('en-IN'):'—'}</td>
+        <td style="color:var(--ink3)">${ce.impliedVolatility?(+ce.impliedVolatility).toFixed(1)+'%':'—'}</td>
+        <td style="color:var(--ink3)">${ce.delta?(+ce.delta).toFixed(3):'—'}</td>
+        <td class="center">${(+r.strikePrice).toLocaleString('en-IN')}</td>
+        <td style="color:var(--ink3)">${pe.delta?(+pe.delta).toFixed(3):'—'}</td>
+        <td style="color:var(--ink3)">${pe.impliedVolatility?(+pe.impliedVolatility).toFixed(1)+'%':'—'}</td>
+        <td style="color:var(--ink3)">${pe.openInterest?(+pe.openInterest).toLocaleString('en-IN'):'—'}</td>
+        <td class="${(pe.pchangeinOpenInterest||0)>=0?'pos':'neg'}">${pc(pe.pchangeinOpenInterest)}</td>
+        <td class="pe">${fN(pe.lastPrice)}</td>
+      </tr>`
+    }).join('')
+
+    $('c-table').innerHTML = `<div class="tbl-wrap" style="max-height:calc(100vh - 280px)">
+      <table class="tbl"><thead><tr>
+        <th style="color:var(--call)">CE LTP</th><th style="color:var(--call)">CE OI%</th><th style="color:var(--call)">CE OI</th>
+        <th style="color:var(--call)">CE IV</th><th style="color:var(--call)">CE Δ</th>
+        <th class="center">Strike</th>
+        <th style="color:var(--put)">PE Δ</th><th style="color:var(--put)">PE IV</th>
+        <th style="color:var(--put)">PE OI</th><th style="color:var(--put)">PE OI%</th><th style="color:var(--put)">PE LTP</th>
+      </tr></thead><tbody>${rows}</tbody></table></div>`
+    $('c-status').style.display = 'none'
+  } catch(e) { ss('c-status', 'err', e.message); $('c-table').innerHTML = '<div class="empty">Failed to load chain.</div>' }
+}
+
+// ── TAB 4: OI ANALYSIS ───────────────────────────────────────
+async function loadOI() {
+  const sym = $('oi-sym').value.trim().toUpperCase()
+  const type = $('oi-type').value
+  const expiry = $('oi-expiry').value.trim()
+  ss('oi-status', 'load', `Loading OI data for ${sym}...`)
+  $('oi-result').innerHTML = '<div class="loading-overlay"><div class="spin-w"></div> Analysing OI...</div>'
+  try {
+    const ep = type === 'index' ? `/index-chain/${sym}` : `/chain/${sym}`
+    const data = await fetch(ep).then(r => r.json())
+    if (data.error) throw new Error(data.error)
+    const spot = data.records?.underlyingValue || 0
+    const allRows = (data.records?.data || data.data || []).filter(r => !expiry || r.expiryDate === expiry)
+    allRows.sort((a, b) => a.strikePrice - b.strikePrice)
+
+    let totalCeOI = 0, totalPeOI = 0
+    allRows.forEach(r => { totalCeOI += (r.CE?.openInterest||0); totalPeOI += (r.PE?.openInterest||0) })
+    const pcr = totalCeOI > 0 ? (totalPeOI / totalCeOI).toFixed(2) : '—'
+    const pcrSignal = +pcr > 1.2 ? '🟢 Bullish' : +pcr < 0.8 ? '🔴 Bearish' : '🟡 Neutral'
+
+    // Find max CE and PE OI strikes (support/resistance)
+    const maxCe = allRows.reduce((a, b) => (b.CE?.openInterest||0) > (a.CE?.openInterest||0) ? b : a, allRows[0])
+    const maxPe = allRows.reduce((a, b) => (b.PE?.openInterest||0) > (a.PE?.openInterest||0) ? b : a, allRows[0])
+
+    // Bars data — top 15 strikes near ATM
+    const atmIdx = allRows.findIndex(r => r.strikePrice >= spot)
+    const nearATM = allRows.slice(Math.max(0, atmIdx-7), atmIdx+8)
+    const maxOI = Math.max(...nearATM.map(r => Math.max(r.CE?.openInterest||0, r.PE?.openInterest||0)))
+
+    const bars = nearATM.map(r => {
+      const ceOI = r.CE?.openInterest || 0
+      const peOI = r.PE?.openInterest || 0
+      const cePct = maxOI > 0 ? Math.round(ceOI/maxOI*100) : 0
+      const pePct = maxOI > 0 ? Math.round(peOI/maxOI*100) : 0
+      const isATM = Math.abs(r.strikePrice - spot) < 50
+      return `
+        <div style="margin-bottom:8px">
+          <div style="display:flex;justify-content:space-between;margin-bottom:2px">
+            <span style="font-size:9px;font-family:var(--mono);color:var(--call)">CE ${(ceOI/1000).toFixed(0)}K</span>
+            <span style="font-size:11px;font-family:var(--mono);font-weight:600;color:${isATM?'var(--amber)':'var(--ink2)'}">₹${r.strikePrice.toLocaleString('en-IN')}${isATM?' ◄ATM':''}</span>
+            <span style="font-size:9px;font-family:var(--mono);color:var(--put)">PE ${(peOI/1000).toFixed(0)}K</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px;height:14px">
+            <div style="display:flex;justify-content:flex-end"><div style="height:100%;background:var(--call);opacity:.7;width:${cePct}%;border-radius:2px 0 0 2px;max-width:100%"></div></div>
+            <div style="display:flex"><div style="height:100%;background:var(--put);opacity:.7;width:${pePct}%;border-radius:0 2px 2px 0;max-width:100%"></div></div>
+          </div>
+        </div>`
+    }).join('')
+
+    $('oi-result').innerHTML = `
+      <div class="g4" style="margin-bottom:12px">
+        <div class="mcard"><div class="mcard-label">PCR Ratio</div><div class="mcard-val amber">${pcr}</div><div class="mcard-sub">${pcrSignal}</div></div>
+        <div class="mcard"><div class="mcard-label">Total CE OI</div><div class="mcard-val" style="color:var(--call)">${fV(totalCeOI)}</div><div class="mcard-sub">Call positions</div></div>
+        <div class="mcard"><div class="mcard-label">Total PE OI</div><div class="mcard-val" style="color:var(--put)">${fV(totalPeOI)}</div><div class="mcard-sub">Put positions</div></div>
+        <div class="mcard"><div class="mcard-label">Spot</div><div class="mcard-val">${fN(spot)}</div><div class="mcard-sub">${sym}</div></div>
+      </div>
+      <div class="row">
+        <div class="col" style="min-width:200px">
+          <div class="panel">
+            <div class="ph"><span class="ph-title">🔴 Max Resistance (CE OI)</span></div>
+            <div class="pb" style="padding:14px">
+              <div style="font-size:24px;font-weight:700;font-family:var(--mono);color:var(--put)">₹${maxCe?.strikePrice?.toLocaleString('en-IN')||'—'}</div>
+              <div style="font-size:11px;color:var(--ink3);margin-top:4px;font-family:var(--mono)">OI: ${maxCe?.CE?.openInterest?(+maxCe.CE.openInterest).toLocaleString('en-IN'):'—'} contracts</div>
+              <div style="font-size:11px;color:var(--ink3);margin-top:2px">Highest CALL writing — resistance zone</div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="ph"><span class="ph-title">🟢 Max Support (PE OI)</span></div>
+            <div class="pb" style="padding:14px">
+              <div style="font-size:24px;font-weight:700;font-family:var(--mono);color:var(--call)">₹${maxPe?.strikePrice?.toLocaleString('en-IN')||'—'}</div>
+              <div style="font-size:11px;color:var(--ink3);margin-top:4px;font-family:var(--mono)">OI: ${maxPe?.PE?.openInterest?(+maxPe.PE.openInterest).toLocaleString('en-IN'):'—'} contracts</div>
+              <div style="font-size:11px;color:var(--ink3);margin-top:2px">Highest PUT writing — support zone</div>
+            </div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="panel">
+            <div class="ph"><span class="ph-title">📊 CE vs PE OI Buildup (near ATM)</span></div>
+            <div class="pb" style="padding:14px">${bars}</div>
+          </div>
+        </div>
+      </div>`
+    $('oi-status').style.display = 'none'
+  } catch(e) { ss('oi-status', 'err', e.message); $('oi-result').innerHTML = '<div class="empty">Failed to load OI data.</div>' }
+}
+
+// ── TAB 5: MARKET OVERVIEW ───────────────────────────────────
+async function loadGL() {
+  const idx = $('gl-index').value
+  const d = await fetch(`/gainers-losers/${encodeURIComponent(idx)}`).then(r => r.json())
+  if (d.error) { $('gl-content').innerHTML = `<div style="grid-column:1/-1;color:var(--put);font-size:12px">${d.error}</div>`; return }
+  const gainers = (d.gainers || []).slice(0, 8)
+  const losers  = (d.losers  || []).slice(0, 8)
+  const glRow = (s, isGainer) => `
+    <div class="gl-row">
+      <div><div class="gl-sym">${s.symbol||s.name}</div><div class="gl-name">${(s.name||'').substring(0,20)}</div></div>
+      <div class="gl-chg" style="color:${isGainer?'var(--call)':'var(--put)'}">${isGainer?'+':''}${(s.pChange||s.perChange||0).toFixed(2)}%</div>
+    </div>`
+  $('gl-content').innerHTML = `
+    <div>
+      <div style="font-size:10px;font-family:var(--mono);color:var(--call);letter-spacing:.5px;text-transform:uppercase;margin-bottom:8px">Top Gainers</div>
+      ${gainers.map(s => glRow(s, true)).join('')}
+    </div>
+    <div>
+      <div style="font-size:10px;font-family:var(--mono);color:var(--put);letter-spacing:.5px;text-transform:uppercase;margin-bottom:8px">Top Losers</div>
+      ${losers.map(s => glRow(s, false)).join('')}
+    </div>`
+}
+
+async function loadIndices() {
+  try {
+    const d = await fetch('/indices').then(r => r.json())
+    const list = d.data || []
+    if (!list.length) { $('indices-content').innerHTML = '<div class="empty">No index data</div>'; return }
+    const rows = list.slice(0, 30).map(i => {
+      const up = (i.percentChange||i.pChange||0) >= 0
+      return `<tr>
+        <td class="left" style="font-weight:600">${i.index||i.indexName||'—'}</td>
+        <td>${i.last?(+i.last).toLocaleString('en-IN',{maximumFractionDigits:2}):'—'}</td>
+        <td class="${up?'pos':'neg'}">${up?'+':''}${(i.variation||i.change||0).toFixed(2)}</td>
+        <td class="${up?'pos':'neg'}">${up?'+':''}${(i.percentChange||i.pChange||0).toFixed(2)}%</td>
+        <td style="color:var(--ink3)">${i.open?(+i.open).toLocaleString('en-IN',{maximumFractionDigits:2}):'—'}</td>
+        <td style="color:var(--ink3)">${i.high?(+i.high).toLocaleString('en-IN',{maximumFractionDigits:2}):'—'}</td>
+        <td style="color:var(--ink3)">${i.low?(+i.low).toLocaleString('en-IN',{maximumFractionDigits:2}):'—'}</td>
+      </tr>`
+    }).join('')
+    $('indices-content').innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr>
+      <th class="left">Index</th><th>LTP</th><th>Change</th><th>Change%</th><th>Open</th><th>High</th><th>Low</th>
+    </tr></thead><tbody>${rows}</tbody></table></div>`
+  } catch(e) { $('indices-content').innerHTML = `<div class="empty">${e.message}</div>` }
+}
+
+// ── TAB 6: TECHNICALS ────────────────────────────────────────
+async function loadTechnicals() {
+  const sym = $('t-sym').value.trim().toUpperCase()
+  ss('t-status', 'load', `Loading technical indicators for ${sym}...`)
+  $('t-result').innerHTML = '<div class="loading-overlay"><div class="spin-w"></div> Loading indicators...</div>'
+  try {
+    const d = await fetch(`/technicals/${sym}`).then(r => r.json())
+    if (d.error) throw new Error(d.error)
+
+    const rsi = d.rsi
+    const macd = d.macd?.macd, signal = d.macd?.signal, hist = d.macd?.histogram
+    const bb = d.bollingerBands
+    const sma = d.sma || {}, ema = d.ema || {}
+
+    const rsiSig = rsi ? (rsi > 70 ? 'bear' : rsi < 30 ? 'bull' : 'neu') : 'neu'
+    const macdSig = (macd && signal) ? (macd > signal ? 'bull' : 'bear') : 'neu'
+    const rsiLabel = rsi ? (rsi > 70 ? 'Overbought' : rsi < 30 ? 'Oversold' : 'Neutral') : '—'
+    const macdLabel = macdSig === 'bull' ? 'Bullish crossover' : macdSig === 'bear' ? 'Bearish crossover' : 'Neutral'
+
+    const adx = d.adx, stoch = d.stochastic
+    const trending = adx && adx > 25
+
+    const smaCells = Object.entries(sma).map(([k, v]) => `
+      <div class="tech-card neu">
+        <div class="tc-name">${k.toUpperCase()}</div>
+        <div class="tc-val">${v ? fN(v,1) : '—'}</div>
+      </div>`).join('')
+
+    const emaCells = Object.entries(ema).map(([k, v]) => `
+      <div class="tech-card neu">
+        <div class="tc-name">${k.toUpperCase()}</div>
+        <div class="tc-val">${v ? fN(v,1) : '—'}</div>
+      </div>`).join('')
+
+    $('t-result').innerHTML = `
+      <div class="pb" style="padding:14px">
+        <div style="font-size:10px;font-family:var(--mono);color:var(--call);letter-spacing:.8px;text-transform:uppercase;margin-bottom:10px">Key Signals — ${sym}</div>
+        <div class="g4" style="margin-bottom:14px">
+          <div class="tech-card ${rsiSig}">
+            <div class="tc-name">RSI (14)</div>
+            <div class="tc-val" style="color:${rsiSig==='bull'?'var(--call)':rsiSig==='bear'?'var(--put)':'var(--amber)'}">${rsi ? rsi.toFixed(1) : '—'}</div>
+            <div class="tc-sig" style="color:var(--ink3)">${rsiLabel}</div>
+          </div>
+          <div class="tech-card ${macdSig}">
+            <div class="tc-name">MACD</div>
+            <div class="tc-val" style="font-size:14px;color:${macdSig==='bull'?'var(--call)':macdSig==='bear'?'var(--put)':'var(--amber)'}">${macd ? macd.toFixed(2) : '—'}</div>
+            <div class="tc-sig" style="color:var(--ink3)">${macdLabel}</div>
+          </div>
+          <div class="tech-card ${trending?'bull':'neu'}">
+            <div class="tc-name">ADX</div>
+            <div class="tc-val" style="font-size:14px;color:${adx&&adx>25?'var(--call)':'var(--ink3)'}">${adx ? adx.toFixed(1) : '—'}</div>
+            <div class="tc-sig" style="color:var(--ink3)">${trending?'Trending':'Ranging'}</div>
+          </div>
+          <div class="tech-card neu">
+            <div class="tc-name">Stoch %K</div>
+            <div class="tc-val" style="font-size:14px">${stoch?.k ? stoch.k.toFixed(1) : '—'}</div>
+            <div class="tc-sig" style="color:var(--ink3)">%D: ${stoch?.d ? stoch.d.toFixed(1) : '—'}</div>
+          </div>
+        </div>
+        ${bb ? `<div style="margin-bottom:14px">
+          <div style="font-size:10px;font-family:var(--mono);color:var(--ink3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Bollinger Bands</div>
+          <div class="g3">
+            <div class="mcard"><div class="mcard-label">Upper</div><div class="mcard-val" style="color:var(--put);font-size:15px">${fN(bb.upper,1)}</div></div>
+            <div class="mcard"><div class="mcard-label">Middle</div><div class="mcard-val" style="font-size:15px">${fN(bb.middle,1)}</div></div>
+            <div class="mcard"><div class="mcard-label">Lower</div><div class="mcard-val" style="color:var(--call);font-size:15px">${fN(bb.lower,1)}</div></div>
+          </div>
+        </div>` : ''}
+        <div style="margin-bottom:14px">
+          <div style="font-size:10px;font-family:var(--mono);color:var(--ink3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Simple Moving Averages</div>
+          <div class="tech-grid">${smaCells||'<div style="color:var(--ink3)">No SMA data</div>'}</div>
+        </div>
+        <div>
+          <div style="font-size:10px;font-family:var(--mono);color:var(--ink3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Exponential Moving Averages</div>
+          <div class="tech-grid">${emaCells||'<div style="color:var(--ink3)">No EMA data</div>'}</div>
+        </div>
+      </div>`
+    $('t-status').style.display = 'none'
+  } catch(e) { ss('t-status', 'err', e.message); $('t-result').innerHTML = '<div class="empty">Failed to load technicals.</div>' }
+}
+
+// ── TAB 7: AI INSIGHTS ───────────────────────────────────────
+function updateAIContext(t) {
+  if (!t) return
+  $('ai-context').innerHTML = `Symbol: ${t.symbol}<br>Strike: ${t.recommended_strike} ${t.option_type}<br>CMP: ${fN(t.cmp)}<br>LTP: ${fN(t.real_ltp)}<br>Direction: ${t.direction}<br>Conviction: ${t.conviction}`
+}
+
+function askQuestion(q) {
+  $('chat-input').value = q
+  sendChat()
+}
+
+async function sendChat() {
+  const input = $('chat-input')
+  const q = input.value.trim()
+  if (!q) return
+  input.value = ''
+  const box = $('chat-box')
+  box.innerHTML += `<div class="chat-msg chat-user">${q}</div>`
+  box.innerHTML += `<div class="chat-msg chat-ai" id="ai-typing"><div class="spin-w"></div> Thinking...</div>`
+  box.scrollTop = box.scrollHeight
+
+  const context = lastTrade ? `Current trade: ${lastTrade.symbol} ${lastTrade.recommended_strike} ${lastTrade.option_type}, CMP ${lastTrade.cmp}, LTP ${lastTrade.real_ltp}, Direction: ${lastTrade.direction}, Conviction: ${lastTrade.conviction}, OI change: ${lastTrade.real_oi_chg_pct}%, Prob profit: ${lastTrade.prob_profit}%` : 'No trade loaded yet.'
+
+  try {
+    const res = await fetch('/ai-insight', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ question: q, context }) })
+    const d = await res.json()
+    const typing = $('ai-typing')
+    if (typing) typing.outerHTML = `<div class="chat-msg chat-ai">${d.answer || d.error || 'No response'}</div>`
+  } catch(e) {
+    const typing = $('ai-typing')
+    if (typing) typing.outerHTML = `<div class="chat-msg chat-ai" style="color:var(--put)">Error: ${e.message}</div>`
+  }
+  box.scrollTop = box.scrollHeight
+}
+
+// ── INIT ─────────────────────────────────────────────────────
+loadMarketBar()
+setInterval(loadMarketBar, 60000) // refresh every 60s
+</script>
+</body>
+</html>
